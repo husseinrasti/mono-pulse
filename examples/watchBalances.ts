@@ -16,7 +16,8 @@ async function main() {
   const stop = await sdk.watchBalances(
     userAddress,
     [
-      "0xf817257fed379853cDe0fa4F97AB987181B1E5Ea", // USDC
+      "0x0000000000000000000000000000000000000000",
+      "0x754704Bc059F8C67012fEd69BC8A327a5aafb603", // USDC
     ],
     (balances) => {
       console.warn("Updated balances:", balances);

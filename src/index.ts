@@ -5,7 +5,9 @@ import { Logger } from "./utils/logger.js";
 import type {
   Address,
   FeedType,
+  LogFilter,
   MonoPulseOptions,
+  ProviderLog,
   RpcClient,
   WatcherStopFn,
 } from "./utils/types.js";
@@ -115,6 +117,18 @@ export class MonoPulse {
     if (opts?.feed) wOpts.feed = opts.feed;
     if (opts?.verifiedOnly !== undefined) wOpts.verifiedOnly = opts.verifiedOnly;
     return watchBlockStats(this.rpc, onUpdate, wOpts);
+  }
+
+  watchLogs(
+    filter: LogFilter,
+    onUpdate: (logs: readonly ProviderLog[]) => void,
+    opts?: { feed?: FeedType; verifiedOnly?: boolean },
+  ): WatcherStopFn {
+    const provider = this.options.overrides?.eventProvider ?? this.providers.getProvider();
+    const evOpts: { feed?: FeedType; verifiedOnly?: boolean } = {};
+    if (opts?.feed) evOpts.feed = opts.feed;
+    if (opts?.verifiedOnly !== undefined) evOpts.verifiedOnly = opts.verifiedOnly;
+    return provider.onLogs(filter, onUpdate, evOpts);
   }
 }
 

@@ -223,14 +223,22 @@ const stop = await sdk.watchNFTs(
 
 ### sdk.watchBlockStats(onUpdate, options)
 
-- **onUpdate**: `(stats: { blockNumber: bigint, blockId?: string | null, commitState?: "Proposed" | "Voted" | "Finalized" | "Verified" | null }) => void`
+- **onUpdate**: `(stats: BlockStats) => void` - receives complete block header with all fields from monadNewHeads
 - **options**: `{ pollIntervalMs?: number, feed?: "finalized" | "speculative", verifiedOnly?: boolean }`
+
+The `BlockStats` type includes all standard block header fields plus Monad-specific extensions. See the [Complete Block Structure](#complete-block-structure) section for details.
 
 Example (speculative):
 
 ```ts
 const stop = await sdk.watchBlockStats(
-  (stats) => console.log(stats.blockNumber, stats.commitState),
+  (stats) => {
+    console.log(`Block #${stats.blockNumber}`);
+    console.log(`Hash: ${stats.hash}`);
+    console.log(`Miner: ${stats.miner}`);
+    console.log(`Gas Used: ${stats.gasUsed} / ${stats.gasLimit}`);
+    console.log(`State: ${stats.commitState}`);
+  },
   {
     pollIntervalMs: 5000,
     feed: "speculative",
@@ -253,6 +261,31 @@ await sdk.watchBalances("0x1234...abcd", ["0xTokenAddr1"], (b) => console.log(b)
 await sdk.watchContractData("0xContract…", [], ["totalSupply"], (d) => console.log(d), {
   feed: "speculative",
 });
+```
+
+### sdk.watchLogs(filter, onUpdate, options)
+
+- **filter**: `LogFilter` - filter for logs (address, topics, fromBlock, toBlock)
+- **onUpdate**: `(logs: readonly ProviderLog[]) => void` - receives array of logs
+- **options**: `{ feed?: "finalized" | "speculative", verifiedOnly?: boolean }`
+
+The `ProviderLog` type includes all standard log fields plus Monad-specific extensions. See the [Complete Log Structure](#complete-log-structure) section for details.
+
+Example:
+
+```ts
+const stop = sdk.watchLogs(
+  { address: "0xContractAddress" },
+  (logs) => {
+    logs.forEach((log) => {
+      console.log(`Log from block #${log.blockNumber}`);
+      console.log(`Transaction: ${log.transactionHash}`);
+      console.log(`Log Index: ${log.logIndex}`);
+      console.log(`Removed: ${log.removed}`);
+    });
+  },
+  { feed: "speculative" },
+);
 ```
 
 ### Commit state model
@@ -279,35 +312,139 @@ MonoPulse provides **full access to Monad's consensus layer** via `monadNewHeads
 - Consensus state (Proposed → Voted → Finalized → Verified)
 - Raw header for custom parsing
 
-### Monad → MonoPulse Field Mapping
+### Complete Block Structure
 
-The table below shows how Monad's `monadNewHeads` data maps to MonoPulse's TypeScript types:
+The `BlockStats` type from `watchBlockStats` includes all fields from Monad's `monadNewHeads` RPC response:
 
-| Monad Field              | MonoPulse Field | Type                                                         | Description                              |
-| ------------------------ | --------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| `number` / `blockNumber` | `blockNumber`   | `bigint`                                                     | Block number                             |
-| `hash`                   | `hash`          | `Hex \| null`                                                | Block hash                               |
-| `blockId`                | `blockId`       | `string \| null`                                             | Unique proposal ID                       |
-| `commitState`            | `commitState`   | `"Proposed" \| "Voted" \| "Finalized" \| "Verified" \| null` | Consensus state                          |
-| `proposer` / `miner`     | `proposer`      | `Address \| null`                                            | Block proposer address                   |
-| `qc.signers`             | `qc.signers`    | `Address[]`                                                  | Validator addresses who signed the QC    |
-| `qc.signatures`          | `qc.signatures` | `Hex[]`                                                      | Cryptographic signatures from validators |
-| _(entire response)_      | `rawHeader`     | `Record<string, any>`                                        | Full raw header for custom parsing       |
+#### Standard Block Fields
+
+| Field              | Type              | Description                  |
+| ------------------ | ----------------- | ---------------------------- |
+| `hash`             | `Hex \| null`     | Block hash                   |
+| `parentHash`       | `Hex \| null`     | Parent block hash            |
+| `sha3Uncles`       | `Hex \| null`     | SHA3 of the uncles data      |
+| `miner`            | `Address \| null` | Block miner/proposer address |
+| `stateRoot`        | `Hex \| null`     | State trie root              |
+| `transactionsRoot` | `Hex \| null`     | Transactions trie root       |
+| `receiptsRoot`     | `Hex \| null`     | Receipts trie root           |
+| `logsBloom`        | `Hex \| null`     | Bloom filter for logs        |
+| `difficulty`       | `Hex \| null`     | Block difficulty             |
+| `number`           | `Hex`             | Block number (hex string)    |
+| `blockNumber`      | `bigint`          | Block number (parsed bigint) |
+| `gasLimit`         | `Hex \| null`     | Gas limit                    |
+| `gasUsed`          | `Hex \| null`     | Gas used                     |
+| `timestamp`        | `Hex \| null`     | Block timestamp              |
+| `extraData`        | `Hex \| null`     | Extra data                   |
+| `mixHash`          | `Hex \| null`     | Mix hash                     |
+| `nonce`            | `Hex \| null`     | Block nonce                  |
+| `baseFeePerGas`    | `Hex \| null`     | Base fee per gas (EIP-1559)  |
+| `totalDifficulty`  | `Hex \| null`     | Total difficulty             |
+| `size`             | `Hex \| null`     | Block size in bytes          |
+
+#### Monad Speculative Fields
+
+| Field         | Type                                                         | Description        |
+| ------------- | ------------------------------------------------------------ | ------------------ |
+| `blockId`     | `string \| null`                                             | Unique proposal ID |
+| `commitState` | `"Proposed" \| "Voted" \| "Finalized" \| "Verified" \| null` | Consensus state    |
+
+#### Legacy Consensus Fields (for backward compatibility)
+
+| Field       | Type                        | Description                        |
+| ----------- | --------------------------- | ---------------------------------- |
+| `proposer`  | `Address \| null`           | Block proposer (alias for `miner`) |
+| `qc`        | `QuorumCertificate \| null` | Quorum Certificate data            |
+| `rawHeader` | `Record<string, any>`       | Full raw header for custom parsing |
+
+### Complete Log Structure
+
+The `ProviderLog` type from `watchLogs` includes all fields from Monad's `monadLogs` RPC response:
+
+#### Standard Log Fields
+
+| Field              | Type             | Description                           |
+| ------------------ | ---------------- | ------------------------------------- |
+| `address`          | `Address`        | Log emitter contract address          |
+| `topics`           | `Hex[]`          | Event topics array                    |
+| `data`             | `Hex`            | Event data payload                    |
+| `blockNumber`      | `bigint \| null` | Block number                          |
+| `blockHash`        | `Hex \| null`    | Block hash                            |
+| `transactionHash`  | `Hex \| null`    | Transaction hash                      |
+| `transactionIndex` | `Hex \| null`    | Transaction index in block            |
+| `logIndex`         | `Hex \| null`    | Log index in block                    |
+| `removed`          | `boolean`        | True if log was removed (chain reorg) |
+
+#### Monad Speculative Fields
+
+| Field         | Type                                                         | Description        |
+| ------------- | ------------------------------------------------------------ | ------------------ |
+| `blockId`     | `string \| null`                                             | Unique proposal ID |
+| `commitState` | `"Proposed" \| "Voted" \| "Finalized" \| "Verified" \| null` | Consensus state    |
+
+#### Consensus Event Fields (optional)
+
+| Field            | Type                         | Description                                |
+| ---------------- | ---------------------------- | ------------------------------------------ |
+| `consensusEvent` | `ConsensusEventData \| null` | Decoded consensus event data if applicable |
+| `rawLog`         | `Record<string, any>`        | Full raw log for custom parsing            |
 
 ### TypeScript Types
 
 ```ts
 // Block header from monadNewHeads (via watchBlockStats)
 interface BlockStats {
-  blockNumber: bigint;
-  hash?: Hex | null;
-  blockId?: string | null;
-  commitState?: "Proposed" | "Voted" | "Finalized" | "Verified" | null;
+  // Monad speculative fields
+  blockId: string | null;
+  commitState: "Proposed" | "Voted" | "Finalized" | "Verified" | null;
 
-  // Monad consensus data
+  // Standard block header fields
+  hash: Hex | null;
+  parentHash: Hex | null;
+  sha3Uncles: Hex | null;
+  miner: Address | null;
+  stateRoot: Hex | null;
+  transactionsRoot: Hex | null;
+  receiptsRoot: Hex | null;
+  logsBloom: Hex | null;
+  difficulty: Hex | null;
+  number: Hex;
+  blockNumber: bigint;
+  gasLimit: Hex | null;
+  gasUsed: Hex | null;
+  timestamp: Hex | null;
+  extraData: Hex | null;
+  mixHash: Hex | null;
+  nonce: Hex | null;
+  baseFeePerGas: Hex | null;
+  totalDifficulty: Hex | null;
+  size: Hex | null;
+
+  // Legacy consensus data (for backward compatibility)
   proposer?: Address | null;
   qc?: QuorumCertificate | null;
   rawHeader?: Record<string, any>;
+}
+
+// Log from monadLogs (via watchLogs)
+interface ProviderLog {
+  // Standard log fields
+  address: Address;
+  topics: Hex[];
+  data: Hex;
+  blockNumber: bigint | null;
+  blockHash: Hex | null;
+  transactionHash: Hex | null;
+  transactionIndex: Hex | null;
+  logIndex: Hex | null;
+  removed: boolean;
+
+  // Monad speculative fields
+  blockId: string | null;
+  commitState: "Proposed" | "Voted" | "Finalized" | "Verified" | null;
+
+  // Consensus event data (optional)
+  consensusEvent?: ConsensusEventData | null;
+  rawLog?: Record<string, any>;
 }
 
 // Quorum Certificate structure
@@ -346,7 +483,9 @@ await sdk.watchBlockStats(
 );
 ```
 
-### Complete Example
+### Complete Examples
+
+#### Consensus & Validator Data
 
 See `examples/consensusData.ts` for a comprehensive example that:
 
@@ -360,6 +499,25 @@ Run with:
 
 ```bash
 RPC_URL=wss://monad-testnet.example FEED_MODE=speculative node --loader ts-node/esm examples/consensusData.ts
+```
+
+#### Complete Block & Log Data
+
+See `examples/monadSpeculativeData.ts` for a comprehensive example demonstrating:
+
+- Access to complete block header data (gas usage, state roots, merkle roots, etc.)
+- Gas usage statistics and optimization patterns
+- Complete log data with transaction context
+- Block and log reorg detection (removed logs)
+- Building block explorers with full data access
+
+Run with:
+
+```bash
+RPC_URL=wss://monad-testnet.example FEED_MODE=speculative node --loader ts-node/esm examples/monadSpeculativeData.ts
+
+# Optional: Monitor specific contract logs
+CONTRACT_ADDRESS=0xYourContractAddress RPC_URL=wss://monad-testnet.example node --loader ts-node/esm examples/monadSpeculativeData.ts
 ```
 
 ### Use Cases

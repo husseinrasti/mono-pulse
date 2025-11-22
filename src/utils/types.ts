@@ -65,14 +65,19 @@ export interface ConsensusEventData {
 }
 
 export interface ProviderLog {
+  // Standard log fields
   address: Address;
   topics: Hex[];
   data: Hex;
-  blockNumber?: bigint | null;
-  transactionHash?: Hex | null;
-  // Monad speculative execution extensions
-  blockId?: string | null;
-  commitState?: CommitState | null;
+  blockNumber: bigint | null;
+  blockHash: Hex | null;
+  transactionHash: Hex | null;
+  transactionIndex: Hex | null;
+  logIndex: Hex | null;
+  removed: boolean;
+  // Monad speculative execution extensions (from monadLogs)
+  blockId: string | null;
+  commitState: CommitState | null;
   // Consensus event data (decoded from topics/data if this is a consensus event)
   consensusEvent?: ConsensusEventData | null;
   // Raw log for custom parsing
@@ -80,12 +85,31 @@ export interface ProviderLog {
 }
 
 export interface BlockHeaderEvent {
+  // Monad speculative execution fields (from monadNewHeads)
+  blockId: string | null;
+  commitState: CommitState | null;
+  // Standard block header fields
+  hash: Hex | null;
+  parentHash: Hex | null;
+  sha3Uncles: Hex | null;
+  miner: Address | null;
+  stateRoot: Hex | null;
+  transactionsRoot: Hex | null;
+  receiptsRoot: Hex | null;
+  logsBloom: Hex | null;
+  difficulty: Hex | null;
+  number: Hex;
   blockNumber: bigint;
-  hash?: Hex | null;
-  // Monad speculative execution extensions
-  blockId?: string | null;
-  commitState?: CommitState | null;
-  // Monad consensus data from block header
+  gasLimit: Hex | null;
+  gasUsed: Hex | null;
+  timestamp: Hex | null;
+  extraData: Hex | null;
+  mixHash: Hex | null;
+  nonce: Hex | null;
+  baseFeePerGas: Hex | null;
+  totalDifficulty: Hex | null;
+  size: Hex | null;
+  // Monad consensus data from block header (legacy support)
   proposer?: Address | null;
   qc?: QuorumCertificate | null;
   // Preserve full raw header for custom parsing

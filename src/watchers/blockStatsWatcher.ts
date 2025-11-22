@@ -4,16 +4,38 @@ import type {
   CommitState,
   EventProvider,
   FeedType,
+  Hex,
   QuorumCertificate,
   RpcClient,
   WatcherStopFn,
 } from "../utils/types.js";
 
 export type BlockStats = {
+  // Monad speculative execution fields
+  blockId: string | null;
+  commitState: CommitState | null;
+  // Standard block header fields
+  hash: Hex | null;
+  parentHash: Hex | null;
+  sha3Uncles: Hex | null;
+  miner: Address | null;
+  stateRoot: Hex | null;
+  transactionsRoot: Hex | null;
+  receiptsRoot: Hex | null;
+  logsBloom: Hex | null;
+  difficulty: Hex | null;
+  number: Hex;
   blockNumber: bigint;
-  blockId?: string | null;
-  commitState?: CommitState | null;
-  // Monad consensus data
+  gasLimit: Hex | null;
+  gasUsed: Hex | null;
+  timestamp: Hex | null;
+  extraData: Hex | null;
+  mixHash: Hex | null;
+  nonce: Hex | null;
+  baseFeePerGas: Hex | null;
+  totalDifficulty: Hex | null;
+  size: Hex | null;
+  // Legacy consensus data (for backward compatibility)
   proposer?: Address | null;
   qc?: QuorumCertificate | null;
   rawHeader?: Record<string, any>;
@@ -39,12 +61,8 @@ export const watchBlockStats = async (
     let lastEmitted: bigint | null = null;
 
     // Track proposals per blockNumber
-    type Proposal = {
-      blockId: string | null;
+    type Proposal = BlockHeaderEvent & {
       state: CommitState | null;
-      proposer?: Address | null;
-      qc?: QuorumCertificate | null;
-      rawHeader?: Record<string, any> | undefined;
     };
     const numToProposals = new Map<bigint, Map<string | null, Proposal>>();
     const stateRank: Record<CommitState, number> = {
@@ -86,14 +104,7 @@ export const watchBlockStats = async (
         const first = nums[0]!;
         const best = chooseCanonical(first);
         if (!best) return;
-        onUpdate({
-          blockNumber: first,
-          blockId: best.blockId,
-          commitState: best.state,
-          proposer: best.proposer ?? null,
-          qc: best.qc ?? null,
-          ...(best.rawHeader !== undefined && { rawHeader: best.rawHeader }),
-        });
+        onUpdate({ ...best, commitState: best.state });
         lastEmitted = first;
       }
       // emit contiguously
@@ -102,14 +113,7 @@ export const watchBlockStats = async (
         if (!numToProposals.has(next)) break;
         const best = chooseCanonical(next);
         if (!best) break;
-        onUpdate({
-          blockNumber: next,
-          blockId: best.blockId,
-          commitState: best.state,
-          proposer: best.proposer ?? null,
-          qc: best.qc ?? null,
-          ...(best.rawHeader !== undefined && { rawHeader: best.rawHeader }),
-        });
+        onUpdate({ ...best, commitState: best.state });
         lastEmitted = next;
       }
     };
@@ -119,35 +123,24 @@ export const watchBlockStats = async (
       const byId = numToProposals.get(num) ?? new Map<string | null, Proposal>();
       const id = e.blockId ?? null;
       const existing = byId.get(id) ?? {
-        blockId: id,
-        state: null,
-        proposer: e.proposer ?? null,
-        qc: e.qc ?? null,
-        rawHeader: e.rawHeader,
+        ...e,
+        state: e.commitState,
       };
       // update state if advanced
       const prevRank = existing.state ? stateRank[existing.state] : 0;
       const nextRank = e.commitState ? stateRank[e.commitState] : 0;
-      if (nextRank >= prevRank) existing.state = e.commitState ?? existing.state;
-      // Update consensus fields if they're present
-      if (e.proposer !== undefined) existing.proposer = e.proposer;
-      if (e.qc !== undefined) existing.qc = e.qc;
-      if (e.rawHeader !== undefined) existing.rawHeader = e.rawHeader;
+      if (nextRank >= prevRank) {
+        existing.state = e.commitState ?? existing.state;
+        // Update all fields from the new event
+        Object.assign(existing, e);
+      }
       byId.set(id, existing);
       numToProposals.set(num, byId);
 
       // If this is a commitState update for an already emitted blockNumber, re-emit
       if (lastEmitted !== null && num <= lastEmitted) {
         const best = chooseCanonical(num);
-        if (best)
-          onUpdate({
-            blockNumber: num,
-            blockId: best.blockId,
-            commitState: best.state,
-            proposer: best.proposer ?? null,
-            qc: best.qc ?? null,
-            ...(best.rawHeader !== undefined && { rawHeader: best.rawHeader }),
-          });
+        if (best) onUpdate({ ...best, commitState: best.state });
         return;
       }
 
@@ -173,7 +166,31 @@ export const watchBlockStats = async (
 
   const emitCurrent = async () => {
     const current = await client.getBlockNumber();
-    onUpdate({ blockNumber: current });
+    const hexNumber = "0x" + current.toString(16);
+    onUpdate({
+      blockId: null,
+      commitState: null,
+      hash: null,
+      parentHash: null,
+      sha3Uncles: null,
+      miner: null,
+      stateRoot: null,
+      transactionsRoot: null,
+      receiptsRoot: null,
+      logsBloom: null,
+      difficulty: null,
+      number: hexNumber as Hex,
+      blockNumber: current,
+      gasLimit: null,
+      gasUsed: null,
+      timestamp: null,
+      extraData: null,
+      mixHash: null,
+      nonce: null,
+      baseFeePerGas: null,
+      totalDifficulty: null,
+      size: null,
+    });
     lastBlock = current;
   };
 
@@ -185,7 +202,31 @@ export const watchBlockStats = async (
       const bn = await client.getBlockNumber();
       if (lastBlock === null || bn !== lastBlock) {
         lastBlock = bn;
-        onUpdate({ blockNumber: bn });
+        const hexNumber = "0x" + bn.toString(16);
+        onUpdate({
+          blockId: null,
+          commitState: null,
+          hash: null,
+          parentHash: null,
+          sha3Uncles: null,
+          miner: null,
+          stateRoot: null,
+          transactionsRoot: null,
+          receiptsRoot: null,
+          logsBloom: null,
+          difficulty: null,
+          number: hexNumber as Hex,
+          blockNumber: bn,
+          gasLimit: null,
+          gasUsed: null,
+          timestamp: null,
+          extraData: null,
+          mixHash: null,
+          nonce: null,
+          baseFeePerGas: null,
+          totalDifficulty: null,
+          size: null,
+        });
       }
     } catch {
       // ignore polling errors

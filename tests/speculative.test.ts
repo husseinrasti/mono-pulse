@@ -51,7 +51,31 @@ class MockEventProvider implements EventProvider {
   }
 
   emitHead(num: bigint, state: CommitState | null = null, blockId: string | null = null) {
-    const evt: BlockHeaderEvent = { blockNumber: num, commitState: state, blockId };
+    const hexNumber = "0x" + num.toString(16);
+    const evt: BlockHeaderEvent = {
+      blockId,
+      commitState: state,
+      hash: null,
+      parentHash: null,
+      sha3Uncles: null,
+      miner: null,
+      stateRoot: null,
+      transactionsRoot: null,
+      receiptsRoot: null,
+      logsBloom: null,
+      difficulty: null,
+      number: hexNumber as Hex,
+      blockNumber: num,
+      gasLimit: null,
+      gasUsed: null,
+      timestamp: null,
+      extraData: null,
+      mixHash: null,
+      nonce: null,
+      baseFeePerGas: null,
+      totalDifficulty: null,
+      size: null,
+    };
     for (const l of this.headListeners) {
       if (l.options?.verifiedOnly && evt.commitState !== "Verified") continue;
       l.handler(evt);

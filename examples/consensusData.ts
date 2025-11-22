@@ -68,6 +68,9 @@ async function main() {
         validatorActivity.set(proposer, activity);
       }
 
+      console.log("QC object:", stats.qc);
+      console.log("Raw header:", stats.rawHeader);
+
       if (qc && qc.signers.length > 0) {
         console.log(`   ✅ QC Signers: ${qc.signers.length}`);
         console.log(`   🔏 QC Signatures: ${qc.signatures.length}`);

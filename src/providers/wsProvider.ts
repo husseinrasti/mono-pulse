@@ -167,7 +167,7 @@ export class WsProvider implements EventProvider {
         if (!numHex) return;
         const blockNumber = BigInt(numHex);
 
-        // Extract QC (Quorum Certificate) data from Monad consensus layer
+        // Extract QC (Quorum Certificate) data from Monad consensus layer (legacy support)
         let qc: { signers: Address[]; signatures: Hex[] } | null = null;
         if (result?.qc) {
           const signers = Array.isArray(result.qc.signers) ? result.qc.signers : [];
@@ -180,12 +180,33 @@ export class WsProvider implements EventProvider {
           qc = { signers, signatures };
         }
 
+        // Map all fields from monadNewHeads RPC structure
         const evt: BlockHeaderEvent = {
-          blockNumber,
-          hash: (result?.hash ?? null) as Hex | null,
+          // Monad speculative execution fields
           blockId: (result?.blockId ?? null) as string | null,
           commitState: (result?.commitState ?? null) as CommitState | null,
-          // Monad consensus data from block header
+          // Standard block header fields
+          hash: (result?.hash ?? null) as Hex | null,
+          parentHash: (result?.parentHash ?? null) as Hex | null,
+          sha3Uncles: (result?.sha3Uncles ?? null) as Hex | null,
+          miner: (result?.miner ?? null) as Address | null,
+          stateRoot: (result?.stateRoot ?? null) as Hex | null,
+          transactionsRoot: (result?.transactionsRoot ?? null) as Hex | null,
+          receiptsRoot: (result?.receiptsRoot ?? null) as Hex | null,
+          logsBloom: (result?.logsBloom ?? null) as Hex | null,
+          difficulty: (result?.difficulty ?? null) as Hex | null,
+          number: numHex as Hex,
+          blockNumber,
+          gasLimit: (result?.gasLimit ?? null) as Hex | null,
+          gasUsed: (result?.gasUsed ?? null) as Hex | null,
+          timestamp: (result?.timestamp ?? null) as Hex | null,
+          extraData: (result?.extraData ?? null) as Hex | null,
+          mixHash: (result?.mixHash ?? null) as Hex | null,
+          nonce: (result?.nonce ?? null) as Hex | null,
+          baseFeePerGas: (result?.baseFeePerGas ?? null) as Hex | null,
+          totalDifficulty: (result?.totalDifficulty ?? null) as Hex | null,
+          size: (result?.size ?? null) as Hex | null,
+          // Legacy consensus data support
           proposer: (result?.miner ?? result?.proposer ?? null) as Address | null,
           qc,
           rawHeader: result,
@@ -221,12 +242,19 @@ export class WsProvider implements EventProvider {
           // Attempt to decode consensus event data from log
           const consensusEvent = this.decodeConsensusEvent(r);
 
+          // Map all fields from monadLogs RPC structure
           return {
+            // Standard log fields
             address: r?.address as Address,
             topics: (r?.topics ?? []) as Hex[],
             data: (r?.data ?? "0x") as Hex,
             blockNumber: bn,
+            blockHash: (r?.blockHash ?? null) as Hex | null,
             transactionHash: (r?.transactionHash ?? null) as Hex | null,
+            transactionIndex: (r?.transactionIndex ?? null) as Hex | null,
+            logIndex: (r?.logIndex ?? null) as Hex | null,
+            removed: r?.removed === true,
+            // Monad speculative execution extensions
             blockId: (r?.blockId ?? null) as string | null,
             commitState: (r?.commitState ?? null) as CommitState | null,
             // Decoded consensus event data (if this is a consensus-related log)

@@ -37,11 +37,17 @@ describe("watchers (MVP)", () => {
 
   test("watchBlockStats emits current block number once", async () => {
     const client = new MockRpcClient({ blockNumber: 999n });
-    const updates: Array<{ blockNumber: bigint }> = [];
+    const updates: Array<{
+      blockNumber: bigint;
+      blockId: string | null;
+      commitState: string | null;
+    }> = [];
     const stop = await watchBlockStats(client, (stats) => updates.push(stats));
     expect(updates.length).toBe(1);
     const first = updates[0]!;
     expect(first.blockNumber).toBe(999n);
+    expect(first.blockId).toBeNull();
+    expect(first.commitState).toBeNull();
     stop();
   });
 
@@ -56,9 +62,16 @@ describe("watchers (MVP)", () => {
       }
     }
     const client = new TestClient();
-    const updates: Array<{ blockNumber: bigint }> = [];
+    const updates: Array<{
+      blockNumber: bigint;
+      blockId: string | null;
+      commitState: string | null;
+    }> = [];
     const stop = await watchBlockStats(client, (s) => updates.push(s), { pollIntervalMs: 20 });
     expect(updates.length).toBe(1);
+    expect(updates[0]!.blockNumber).toBe(1n);
+    expect(updates[0]!.blockId).toBeNull();
+    expect(updates[0]!.commitState).toBeNull();
     client.bump();
     await new Promise((r) => setTimeout(r, 50));
     expect(updates.length).toBeGreaterThanOrEqual(2);
